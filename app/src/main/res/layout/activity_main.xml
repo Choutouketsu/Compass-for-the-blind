@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#0F172A">
+
+    <androidx.camera.view.PreviewView
+        android:id="@+id/cameraPreview"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:alpha="0.22"
+        android:visibility="gone" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:padding="24dp">
+
+        <TextView
+            android:id="@+id/tvModeBadge"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:background="#1E293B"
+            android:paddingHorizontal="14dp"
+            android:paddingVertical="6dp"
+            android:text="普通指南针模式"
+            android:textColor="#38BDF8"
+            android:textSize="16sp" />
+
+        <TextView
+            android:id="@+id/tvDirection"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:contentDescription="当前方向"
+            android:text="北"
+            android:textColor="#38BDF8"
+            android:textSize="56sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/tvDegree"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:contentDescription="当前角度"
+            android:text="0°"
+            android:textColor="#E2E8F0"
+            android:textSize="28sp" />
+
+        <TextView
+            android:id="@+id/tvObstacle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:gravity="center"
+            android:text="放平状态：相机已关闭"
+            android:textColor="#94A3B8"
+            android:textSize="18sp" />
+
+        <TextView
+            android:id="@+id/tvStatus"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:gravity="center"
+            android:text="正在初始化传感器..."
+            android:textColor="#FBBF24"
+            android:textSize="17sp" />
+
+        <Button
+            android:id="@+id/btnSpeakNow"
+            android:layout_width="match_parent"
+            android:layout_height="64dp"
+            android:layout_marginTop="28dp"
+            android:backgroundTint="#2563EB"
+            android:contentDescription="重复播报当前方向和前方情况"
+            android:text="播报当前方向与前方"
+            android:textColor="#FFFFFF"
+            android:textSize="20sp" />
+
+        <Button
+            android:id="@+id/btnRecalibrate"
+            android:layout_width="match_parent"
+            android:layout_height="64dp"
+            android:layout_marginTop="14dp"
+            android:backgroundTint="#1E293B"
+            android:contentDescription="重新开始画八字校准指南针"
+            android:text="重新校准"
+            android:textColor="#F8FAFC"
+            android:textSize="20sp" />
+
+    </LinearLayout>
+</FrameLayout>
