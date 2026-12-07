@@ -7,10 +7,6 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
-import android.hardware.SensorManager.SENSOR_STATUS_ACCURACY_HIGH
-import android.hardware.SensorManager.SENSOR_STATUS_ACCURACY_LOW
-import android.hardware.SensorManager.SENSOR_STATUS_ACCURACY_MEDIUM
-import android.hardware.SensorManager.SENSOR_STATUS_UNRELIABLE
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -19,7 +15,6 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 import android.speech.tts.TextToSpeech
-import android.view.View
 import android.widget.Button
 import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
@@ -109,7 +104,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener, TextToSpeech.OnIn
             if (!isCalibrating) return
             val elapsed = System.currentTimeMillis() - calibrationStartTime
             if (!calibrationCompletedAnnounced &&
-                currentAccuracy >= SensorManager.SENSOR_STATUS_HIGH &&
+                currentAccuracy >= SensorManager.SENSOR_STATUS_ACCURACY_HIGH &&
                 elapsed >= 6000L
             ) {
                 calibrationCompletedAnnounced = true
@@ -366,7 +361,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener, TextToSpeech.OnIn
     }
 
     private fun startCameraObstacleDetection() {
-        cameraPreview.visibility = View.VISIBLE
+        cameraPreview.visibility = android.view.View.VISIBLE
         val providerFuture = ProcessCameraProvider.getInstance(this)
         providerFuture.addListener({
             try {
@@ -411,7 +406,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener, TextToSpeech.OnIn
         latestObstacleText = "前方暂无明显障碍"
 
         if (updateUi) {
-            cameraPreview.visibility = View.GONE
+            cameraPreview.visibility = android.view.View.GONE
             tvModeBadge.text = "普通指南针模式"
             tvObstacle.text = "放平状态：相机已关闭"
         }
@@ -431,7 +426,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener, TextToSpeech.OnIn
             val height = imageProxy.height
             val rowStride = imageProxy.planes[0].rowStride
 
-            // 采样中下区域（y: 45% ~ 88%）与底部近处区域（y: 72% ~ 92%）
+            // 采样中下区域（y: 45% ~ 92%）与底部近处区域（y: 72% ~ 92%）
             var nearSum = 0.0
             var nearCount = 0
             var leftSum = 0.0
@@ -546,9 +541,9 @@ class MainActivity : AppCompatActivity(), SensorEventListener, TextToSpeech.OnIn
     private fun updateAccuracyStatus(accuracy: Int, now: Long) {
         currentAccuracy = accuracy
         tvStatus.text = when (accuracy) {
-            SensorManager.SENSOR_STATUS_HIGH -> "传感器精度：高"
-            SensorManager.SENSOR_STATUS_MEDIUM -> "传感器精度：中等"
-            SensorManager.SENSOR_STATUS_LOW -> "传感器精度：低（结果仅供参考）"
+            SensorManager.SENSOR_STATUS_ACCURACY_HIGH -> "传感器精度：高"
+            SensorManager.SENSOR_STATUS_ACCURACY_MEDIUM -> "传感器精度：中等"
+            SensorManager.SENSOR_STATUS_ACCURACY_LOW -> "传感器精度：低（结果仅供参考）"
             else -> "传感器精度：不可靠，可能存在磁场干扰"
         }
 
@@ -591,7 +586,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener, TextToSpeech.OnIn
 
     private fun getLowAccuracyWeakPrefix(): String {
         return when (currentAccuracy) {
-            SensorManager.SENSOR_STATUS_LOW -> "精度较低，"
+            SensorManager.SENSOR_STATUS_ACCURACY_LOW -> "精度较低，"
             SensorManager.SENSOR_STATUS_UNRELIABLE -> "精度不可靠，"
             else -> ""
         }
