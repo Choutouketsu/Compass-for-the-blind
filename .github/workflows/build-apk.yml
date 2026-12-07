@@ -15,6 +15,39 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
+      - name: Generate launcher icons from app_logo.jpg
+        if: hashFiles('app_logo.jpg') != ''
+        run: |
+          python3 - << 'EOF'
+          import os
+          from PIL import Image
+
+          src_path = "app_logo.jpg"
+          res_root = "app/src/main/res"
+          sizes = {
+              "mipmap-mdpi": 48,
+              "mipmap-hdpi": 72,
+              "mipmap-xhdpi": 96,
+              "mipmap-xxhdpi": 144,
+              "mipmap-xxxhdpi": 192,
+          }
+
+          img = Image.open(src_path).convert("RGB")
+          w, h = img.size
+          side = min(w, h)
+          left = (w - side) // 2
+          top = (h - side) // 2
+          square = img.crop((left, top, left + side, top + side))
+
+          for folder, px in sizes.items():
+              out_dir = os.path.join(res_root, folder)
+              os.makedirs(out_dir, exist_ok=True)
+              resized = square.resize((px, px), Image.Resampling.LANCZOS)
+              resized.save(os.path.join(out_dir, "ic_launcher.png"), format="PNG")
+              resized.save(os.path.join(out_dir, "ic_launcher_round.png"), format="PNG")
+          print("Launcher icons generated successfully.")
+          EOF
+
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
