@@ -7,9 +7,9 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
-import android.hardware.SensorManager.SENSOR_STATUS_HIGH
-import android.hardware.SensorManager.SENSOR_STATUS_LOW
-import android.hardware.SensorManager.SENSOR_STATUS_MEDIUM
+import android.hardware.SensorManager.SENSOR_STATUS_ACCURACY_HIGH
+import android.hardware.SensorManager.SENSOR_STATUS_ACCURACY_LOW
+import android.hardware.SensorManager.SENSOR_STATUS_ACCURACY_MEDIUM
 import android.hardware.SensorManager.SENSOR_STATUS_UNRELIABLE
 import android.os.Build
 import android.os.Bundle
