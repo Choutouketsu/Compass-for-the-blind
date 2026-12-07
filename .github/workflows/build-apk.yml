@@ -18,6 +18,7 @@ jobs:
       - name: Generate launcher icons from app_logo.jpg
         if: hashFiles('app_logo.jpg') != ''
         run: |
+          python3 -m pip install --break-system-packages --quiet pillow
           python3 - << 'EOF'
           import os
           from PIL import Image
