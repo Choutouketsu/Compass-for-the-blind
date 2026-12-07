@@ -15,6 +15,7 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import android.widget.Button
 import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
@@ -82,9 +83,14 @@ class MainActivity : AppCompatActivity(), SensorEventListener, TextToSpeech.OnIn
     private var isUprightMode = false
     private var pendingUprightTarget: Boolean? = null
     private var postureCandidateSince = 0L
+
+    // 障碍物播报防抖与防循环状态
     private var lastObstacleSpeakTime = 0L
     private var lastObstacleSummary: String? = null
     private var latestObstacleText = "前方暂无明显障碍"
+    private var isSpeakingObstacle = false
+    private var candidateObstacleSummary: String? = null
+    private var candidateObstacleSince = 0L
 
     private val requestCameraPermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -164,12 +170,38 @@ class MainActivity : AppCompatActivity(), SensorEventListener, TextToSpeech.OnIn
             val langResult = tts?.setLanguage(Locale.CHINESE)
             isTtsReady = langResult != TextToSpeech.LANG_MISSING_DATA &&
                 langResult != TextToSpeech.LANG_NOT_SUPPORTED
-            if (isTtsReady && pendingSpeech != null) {
-                val msg = pendingSpeech!!
-                pendingSpeech = null
-                speak(msg)
+            if (isTtsReady) {
+                setupTtsListener()
+                if (pendingSpeech != null) {
+                    val msg = pendingSpeech!!
+                    pendingSpeech = null
+                    speak(msg)
+                }
             }
         }
+    }
+
+    private fun setupTtsListener() {
+        tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+            override fun onStart(utteranceId: String?) {
+                if (utteranceId?.startsWith("obs_") == true) {
+                    runOnUiThread { isSpeakingObstacle = true }
+                }
+            }
+
+            override fun onDone(utteranceId: String?) {
+                if (utteranceId?.startsWith("obs_") == true) {
+                    runOnUiThread { isSpeakingObstacle = false }
+                }
+            }
+
+            @Deprecated("Deprecated in Java")
+            override fun onError(utteranceId: String?) {
+                if (utteranceId?.startsWith("obs_") == true) {
+                    runOnUiThread { isSpeakingObstacle = false }
+                }
+            }
+        })
     }
 
     override fun onResume() {
@@ -191,6 +223,8 @@ class MainActivity : AppCompatActivity(), SensorEventListener, TextToSpeech.OnIn
         super.onPause()
         handler.removeCallbacks(calibrationCheckRunnable)
         sensorManager.unregisterListener(this)
+        isSpeakingObstacle = false
+        candidateObstacleSummary = null
         stopCameraObstacleDetection(updateUi = false)
     }
 
@@ -337,6 +371,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener, TextToSpeech.OnIn
     private fun enterUprightObstacleMode() {
         isUprightMode = true
         lastObstacleSummary = null
+        candidateObstacleSummary = null
         tvModeBadge.text = "竖起避障模式（转动仍报方向）"
         tvObstacle.text = "正在启动摄像头探测前方..."
         vibrateOneShot(120)
@@ -354,6 +389,8 @@ class MainActivity : AppCompatActivity(), SensorEventListener, TextToSpeech.OnIn
 
     private fun exitUprightObstacleMode() {
         isUprightMode = false
+        isSpeakingObstacle = false
+        candidateObstacleSummary = null
         stopCameraObstacleDetection(updateUi = true)
         vibrateOneShot(100)
         speak("已放平，关闭摄像头，恢复指南针模式")
@@ -508,6 +545,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener, TextToSpeech.OnIn
                     tvObstacle.text = "$latestObstacleText（仅供参考）"
                     maybeAnnounceObstacle(estimate)
                 } else {
+                    candidateObstacleSummary = null
                     latestObstacleText = "前方暂无明显障碍"
                     tvObstacle.text = "前方暂无明显障碍（仅供参考）"
                 }
@@ -518,17 +556,33 @@ class MainActivity : AppCompatActivity(), SensorEventListener, TextToSpeech.OnIn
     }
 
     private fun maybeAnnounceObstacle(estimate: ObstacleEstimate) {
-        if (isCalibrating) return
+        if (isCalibrating || !isUprightMode) return
         val now = System.currentTimeMillis()
         val summary = "${estimate.zoneLabel}${estimate.distanceBucket}"
-        // 避免高频重复报同一障碍，设置 2.5 秒冷却
-        if (summary == lastObstacleSummary && now - lastObstacleSpeakTime < 2500L) return
-        if (now - lastObstacleSpeakTime < 1800L) return
+
+        // 连续稳定 500ms 才确认同一障碍状态，避免边缘阈值抖动
+        if (summary != candidateObstacleSummary) {
+            candidateObstacleSummary = summary
+            candidateObstacleSince = now
+            return
+        }
+        if (now - candidateObstacleSince < 500L) return
+
+        // 障碍物语音正在朗读时，不重复排队或打断
+        if (isSpeakingObstacle) return
+
+        // 同一障碍至少间隔 5 秒，不同障碍至少间隔 3 秒
+        val minInterval = if (summary == lastObstacleSummary) 5000L else 3000L
+        if (now - lastObstacleSpeakTime < minInterval) return
 
         lastObstacleSummary = summary
         lastObstacleSpeakTime = now
         vibrateOneShot(90)
-        speak("${estimate.zoneLabel}，大致${estimate.distanceBucket}有疑似障碍，请注意")
+        speak(
+            text = "${estimate.zoneLabel}，大致${estimate.distanceBucket}有疑似障碍，请注意",
+            flushQueue = false,
+            isObstacleAnnouncement = true
+        )
     }
 
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {
@@ -572,16 +626,16 @@ class MainActivity : AppCompatActivity(), SensorEventListener, TextToSpeech.OnIn
         val now = System.currentTimeMillis()
 
         if (!force) {
+            if (isSpeakingObstacle) return
             if (dirName == lastSpokenDirection) return
-            if (now - lastDirectionSpeakTime < 1200L) return
+            if (now - lastDirectionSpeakTime < 1500L) return
         }
 
         lastSpokenDirection = dirName
         lastDirectionSpeakTime = now
 
         val prefix = getLowAccuracyWeakPrefix()
-        // 使用 QUEUE_ADD 或在障碍播报间隙平滑播报，尽量不丢失方向提示
-        speak("$prefix$dirName", flushQueue = force)
+        speak("$prefix$dirName", flushQueue = force, isObstacleAnnouncement = false)
     }
 
     private fun getLowAccuracyWeakPrefix(): String {
@@ -606,13 +660,21 @@ class MainActivity : AppCompatActivity(), SensorEventListener, TextToSpeech.OnIn
         return ((to - from + 540f) % 360f) - 180f
     }
 
-    private fun speak(text: String, flushQueue: Boolean = true) {
+    private fun speak(
+        text: String,
+        flushQueue: Boolean = true,
+        isObstacleAnnouncement: Boolean = false
+    ) {
         if (!isTtsReady) {
             pendingSpeech = text
             return
         }
+        val prefixId = if (isObstacleAnnouncement) "obs_" else "dir_"
         val mode = if (flushQueue) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
-        tts?.speak(text, mode, null, "compass_utt_${System.nanoTime()}")
+        if (isObstacleAnnouncement) {
+            isSpeakingObstacle = true
+        }
+        tts?.speak(text, mode, null, "$prefixId${System.nanoTime()}")
     }
 
     private fun vibrateOneShot(millis: Long) {
